@@ -1,0 +1,10 @@
+{
+  "appId": "com.trackerit.expenses",
+  "appName": "Expenses",
+  "webDir": "www",
+    "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

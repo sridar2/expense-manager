@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Expenses</string>
+    <string name="title_activity_main">Expenses</string>
+    <string name="package_name">com.trackerit.expenses</string>
+    <string name="custom_url_scheme">com.trackerit.expenses</string>
+    <string name="appwidget_text">EXAMPLE</string>
+    <string name="add_widget">Add widget</string>
+    <string name="app_widget_description">This is an app widget description</string>
+</resources>
