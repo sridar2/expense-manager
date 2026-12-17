@@ -6906,11 +6906,37 @@ $("expDelete").hidden = false;
     }
   };
 
+  // Loan categories added once per install: Loan EMI and Part payment under "Loans and EMI" (expenses),
+  // and "Loan received" under credit kinds (income). Runs after everything has loaded, so it can see the parent.
+  const LOAN_SUBS = [["s-loanemi", "Loan EMI"], ["s-loanpart", "Part payment"]];
+  const LOAN_KIND = "Loan received";
+  const loanSetupDoc = db.doc("settings/loanSetup");
+  const ensureLoanSetup = async () => {
+    const snap = await write(() => loanSetupDoc.get(), "Could not check loan setup.");
+    if (!snap || snap.exists) return;
+    const items = [];
+    if (state.categories.some((c) => c.id === "c-loans")) {
+      LOAN_SUBS.forEach(([id, name], i) => {
+        if (!state.categories.some((c) => c.id === id)) items.push(["categories", id, { name, parentId: "c-loans", order: 50 + i }]);
+      });
+    }
+    if (items.length && (await write(() => db.seedMany(items), "Could not add the loan categories.")) === null) return;
+    if (!creditKindsOf().some((c) => c.name.toLowerCase() === LOAN_KIND.toLowerCase())) {
+      const data = { name: LOAN_KIND, kind: "creditkind", parentId: null, order: Date.now() };
+      const ref = await write(() => payCol.add(data), "Could not add the Loan received kind.");
+      if (!ref) return;
+      state.payments.push({ id: ref.id, ...data });
+    }
+    await write(() => db.seedMany([["settings", "loanSetup", { seededAt: Date.now() }]]), "Could not save loan setup.");
+    renderAll();
+  };
+
   const maybeReady = () => {
     if (ready || !(catLoaded && recLoaded && expLoaded && payLoaded && evLoaded)) return;
     ready = true;
     clearTimeout(slowTimer);
     setStatus("");
+    ensureLoanSetup();
     migrateBudgets().then(() => dedupeDue()).then(() => ensureDue(thisMonth)).then(() => ensureDue(selMonth));
   };
 
