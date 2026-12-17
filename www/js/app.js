@@ -229,6 +229,7 @@ window.startExpenseApp = async () => {
   let dueOpen = true;
   let amountsMasked = false;
   let editingRecId = null;
+  let pendingLoan = null;
   let catPanel = null; // { id, mode: "edit" | "delete" }
   let catOpenId = null; // the category tapped open; its edit and delete buttons show
   let showBudgets = false; // budget bars are hidden until the Budget switch is turned on
@@ -634,6 +635,8 @@ window.startExpenseApp = async () => {
     $("recSmsBox").hidden = true;
     recForm.reset();
     recCat.set(null);
+    pendingLoan = null;
+    syncLoanLink();
     recHow.reset();
     recForm.elements.kind.value = "expense";
     setRecKind();
@@ -4334,6 +4337,204 @@ $("expDelete").hidden = false;
     rows.forEach((r) => ul.append(recRow(r)));
   };
 
+  // ---- Loan form, opened from the recurring form (slice 2) ----
+  const LN = window.Loan;
+  let loanState = null; // { name, L, S }
+  let loanEdits = {};   // emi no -> { interest, principal } typed from the bank
+  let loanTitle = "";
+
+  const roundingLabel = { paise: "to the paisa", nearest: "to the nearest rupee", down: "rounded down to the rupee", up: "rounded up to the rupee" };
+
+  function syncLoanLink() {
+    const top = $("recCat").querySelector("select");
+    const isLoan = !!top && top.value === "c-loans";
+    $("recLoanLink").hidden = !isLoan;
+    if (!isLoan) pendingLoan = null;
+  }
+
+  function openLoanPanel() {
+    loanState = null;
+    loanEdits = {};
+    $("loanName").value = "";
+    $("loanAmt").value = "";
+    $("loanRate").value = "";
+    $("loanMonths").value = "";
+    $("loanEmi").value = "";
+    const today = localDate();
+    $("loanStart").value = today;
+    $("loanFirst").value = LN.tsToDate(LN.addMonthsTs(LN.dateToTs(today), 1, new Date().getDate()));
+    $("loanCards").textContent = "";
+    $("loanInfo").hidden = true;
+    $("loanUse").disabled = true;
+    loanTitle = $("recFormTitle").textContent;
+    $("recFormTitle").textContent = "Add a new loan";
+    recForm.hidden = true;
+    $("loanPanel").hidden = false;
+  }
+
+  function closeLoanPanel() {
+    $("loanPanel").hidden = true;
+    recForm.hidden = false;
+    if (loanTitle) $("recFormTitle").textContent = loanTitle;
+  }
+
+  // Reads the loan form. Returns { err } or { name, L }.
+  function readLoanForm() {
+    const v = (id) => $(id).value.trim();
+    const principal = parseAmount(v("loanAmt"));
+    const rate = Number(v("loanRate"));
+    const months = Math.floor(Number(v("loanMonths")));
+    const emiRaw = v("loanEmi");
+    const emi = emiRaw ? parseAmount(emiRaw) : null;
+    const start = v("loanStart");
+    const first = v("loanFirst");
+    if (!v("loanName")) return { err: "Enter a name for the loan." };
+    if (principal === null || principal <= 0) return { err: "Enter the loan amount." };
+    if (!(v("loanRate") !== "" && rate >= 0 && rate < 100)) return { err: "Enter the interest rate." };
+    if (!(months >= 1 && months <= 600)) return { err: "Enter the tenure in months." };
+    if (emiRaw && (emi === null || emi <= 0)) return { err: "The EMI must be more than 0, or left empty." };
+    if (!start || !first) return { err: "Enter the loan date and the first EMI date." };
+    if (LN.dateToTs(first) <= LN.dateToTs(start)) return { err: "The first EMI date must be after the loan date." };
+    return { name: v("loanName"), L: { principal, openTs: LN.dateToTs(start), rate, firstTs: LN.dateToTs(first), months, emi: emi || null, events: [], rounding: "paise" } };
+  }
+
+  // Runs the calculation with any bank figures typed so far. The first method (paise, nearest, down, up)
+  // that reproduces every typed EMI is used. If none does, paise is used and the user is told.
+  function calcLoan() {
+    const { L } = loanState;
+    const nos = Object.keys(loanEdits).map(Number);
+    let chosen = "paise";
+    let note = "";
+    if (nos.length) {
+      const hit = ["paise", "nearest", "down", "up"].find((m) => {
+        const S = LN.buildSchedule({ ...L, rounding: m });
+        return nos.every((no) => {
+          const r = S.rows.find((x) => x.kind === "emi" && x.no === no);
+          const e = loanEdits[no];
+          return r && Math.abs(r.interest - e.interest) < 0.005 && Math.abs(r.principal - e.principal) < 0.005;
+        });
+      });
+      if (hit) chosen = hit;
+      else note = "None of the usual rounding methods gives the bank's figures, so the app uses paise. Check the figures you typed.";
+    }
+    L.rounding = chosen;
+    loanState.S = LN.buildSchedule(L);
+    renderLoanCards(note);
+  }
+
+  function renderLoanCards(note) {
+    const { S, L } = loanState;
+    const box = $("loanCards");
+    box.textContent = "";
+    S.rows.filter((r) => r.kind === "emi").slice(0, 2).forEach((r) => {
+      const card = document.createElement("div");
+      card.className = "loan-card";
+      const head = document.createElement("strong");
+      head.textContent = `EMI ${r.no} · ${LN.tsToDate(r.ts)}${loanEdits[r.no] ? " (bank figures)" : ""}`;
+      const lines = [["EMI", money(r.emi)], ["Interest", money(r.interest)], ["Principal", money(r.principal)], ["Balance after", money(r.close)]];
+      card.append(head);
+      lines.forEach(([k, val]) => {
+        const p = document.createElement("div");
+        p.textContent = `${k}: ${val}`;
+        card.append(p);
+      });
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "ghost";
+      edit.textContent = "Edit to match the bank";
+      edit.addEventListener("click", () => openLoanEdit(card, r, edit));
+      card.append(edit);
+      box.append(card);
+    });
+    const info = $("loanInfo");
+    info.textContent = `Interest is worked out ${roundingLabel[L.rounding]}. If these two EMIs match your bank's schedule, tap "Use this loan". If not, tap "Edit to match the bank" and type the bank's figures.`;
+    if (note) info.textContent += " " + note;
+    info.hidden = false;
+    $("loanUse").disabled = !S.count;
+  }
+
+  function openLoanEdit(card, r, btn) {
+    btn.hidden = true;
+    const wrap = document.createElement("div");
+    wrap.className = "loan-edit";
+    const field = (label, val) => {
+      const l = document.createElement("label");
+      l.textContent = label;
+      const i = document.createElement("input");
+      i.type = "number";
+      i.step = "0.01";
+      i.inputMode = "decimal";
+      i.value = val;
+      l.append(i);
+      return { l, i };
+    };
+    const fi = field("Bank interest (₹)", r.interest);
+    const fp = field("Bank principal (₹)", r.principal);
+    const ok = document.createElement("button");
+    ok.type = "button";
+    ok.className = "primary";
+    ok.textContent = "Confirm these figures";
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "ghost";
+    reset.textContent = "Use calculated figures";
+    ok.addEventListener("click", () => {
+      const it = parseAmount(fi.i.value);
+      const pr = parseAmount(fp.i.value);
+      if (it === null || pr === null) return setStatus("Enter the bank's interest and principal.", true);
+      loanEdits[r.no] = { interest: it, principal: pr };
+      calcLoan();
+    });
+    reset.addEventListener("click", () => {
+      delete loanEdits[r.no];
+      calcLoan();
+    });
+    wrap.append(fi.l, fp.l, ok, reset);
+    card.append(wrap);
+  }
+
+  function useLoan() {
+    const { name, L, S } = loanState;
+    const emis = S.rows.filter((r) => r.kind === "emi");
+    const first = emis[0];
+    const lastTs = S.endTs;
+    const el = recForm.elements;
+    el.name.value = name;
+    el.amount.value = String(S.firstEmi);
+    el.dueDay.value = String(new Date(L.firstTs).getUTCDate());
+    el.startMonth.value = thisMonth;
+    el.endMonth.value = lastTs ? LN.tsToDate(lastTs).slice(0, 7) : "";
+    recCat.set("s-loanemi");
+    pendingLoan = {
+      name,
+      principal: L.principal,
+      rate: L.rate,
+      months: L.months,
+      emi: L.emi,
+      start: LN.tsToDate(L.openTs),
+      first: LN.tsToDate(L.firstTs),
+      rounding: L.rounding,
+      edits: loanEdits,
+      firstEmi: S.firstEmi,
+      endMonth: el.endMonth.value || null,
+    };
+    syncLoanLink();
+    closeLoanPanel();
+    setStatus(`Loan set up. Check the amount and due day, then save.`);
+  }
+
+  $("recCat").addEventListener("change", syncLoanLink);
+  $("recLoanLink").addEventListener("click", openLoanPanel);
+  $("loanBack").addEventListener("click", closeLoanPanel);
+  $("loanCalc").addEventListener("click", () => {
+    const res = readLoanForm();
+    if (res.err) return setStatus(res.err, true);
+    loanState = { name: res.name, L: res.L, S: null };
+    loanEdits = {};
+    calcLoan();
+  });
+  $("loanUse").addEventListener("click", useLoan);
+
   recForm.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const el = recForm.elements;
@@ -4379,6 +4580,7 @@ $("expDelete").hidden = false;
     if (editingRecId) {
       const id = editingRecId;
       const patch = { ...common, endMonth };
+      if (pendingLoan) patch.loan = pendingLoan;
       const ok = await write(() => recCol.doc(id).update(patch), "Could not save the changes.");
       if (ok !== null) {
         const r = state.recurring.find((x) => x.id === id);
@@ -4397,6 +4599,7 @@ $("expDelete").hidden = false;
       }
     } else {
       const data = { ...common, startMonth, endMonth, createdAt: Date.now() };
+      if (pendingLoan) data.loan = pendingLoan;
       const ref = await write(() => recCol.add(data), "Could not save the recurring expense.");
       if (ref) {
         state.recurring.push({ id: ref.id, ...data });

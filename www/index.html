@@ -314,6 +314,38 @@
     <button type="button" class="primary add-toggle" id="recToggle" aria-expanded="false" aria-controls="recPanel">+ Add recurring</button>
     <div id="recPanel" hidden>
     <h2 id="recFormTitle">Add a recurring expense</h2>
+    <div class="form" id="loanPanel" hidden>
+      <label class="wide">Loan name
+        <input type="text" id="loanName" maxlength="120" placeholder="e.g. Home loan - SBI">
+      </label>
+      <label>Loan amount (₹)
+        <input type="number" id="loanAmt" min="0" step="0.01" inputmode="decimal">
+      </label>
+      <label>Interest rate (% a year)
+        <input type="number" id="loanRate" min="0" step="0.01" inputmode="decimal">
+      </label>
+      <label>Tenure (months)
+        <input type="number" id="loanMonths" min="1" step="1" inputmode="numeric">
+      </label>
+      <label>EMI (₹, optional)
+        <input type="number" id="loanEmi" min="0" step="0.01" inputmode="decimal">
+      </label>
+      <label>Loan date
+        <input type="date" id="loanStart">
+      </label>
+      <label>First EMI date
+        <input type="date" id="loanFirst">
+      </label>
+      <div class="acts wide">
+        <button type="button" class="ghost" id="loanBack">Back</button>
+        <button type="button" class="primary" id="loanCalc">Show first two EMIs</button>
+      </div>
+      <div class="wide" id="loanCards"></div>
+      <p class="wide note" id="loanInfo" hidden></p>
+      <div class="acts wide">
+        <button type="button" class="primary" id="loanUse" disabled>Use this loan</button>
+      </div>
+    </div>
     <form class="form" id="recForm" autocomplete="off">
       <label class="wide">Name
         <input type="text" name="name" maxlength="120" required placeholder="e.g. Home loan EMI">
@@ -325,6 +357,7 @@
         <input type="number" name="dueDay" min="1" max="31" step="1" inputmode="numeric" required>
       </label>
       <div class="pay wide" id="recCat"></div>
+      <button type="button" class="ghost wide" id="recLoanLink" hidden>+ Add a new loan</button>
       <label class="wide">Type
         <select name="kind" id="recKind">
           <option value="expense">Expense (paid by how and from where)</option>
@@ -953,6 +986,7 @@
 <script src="js/startup.js"></script>
 <!-- Device lock (built from www/js/security/*.js by "npm run build"). Must load before the app script. -->
 <script src="js/security.bundle.js"></script>
+<script src="js/loan.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

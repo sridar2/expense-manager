@@ -502,3 +502,9 @@ button.danger { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--
       #v-accounts .acc-check { display: flex; align-items: center; gap: 12px; padding: 8px 2px; }
       #v-accounts .acc-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent, #1f5d3a); }
       #accList { display: grid; gap: 10px; margin-top: 8px; }
+
+/* Loan form (slice 2) */
+.loan-card { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.loan-card strong { display: block; margin-bottom: 4px; }
+.loan-card .loan-edit { display: grid; gap: 6px; margin-top: 8px; }
+.loan-card .loan-edit label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
