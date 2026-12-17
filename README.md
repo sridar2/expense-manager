@@ -1,7 +1,10 @@
 # Expense manager (Capacitor app)
 
-- app/index.html: the web app, loaded by the Capacitor shell.
-- android/: Java plugins for SMS reading.
+Source layout (the Capacitor project root):
 
-Server code and the standalone prototypes are kept outside this repository.
-Card numbers, payee names and UPI IDs must not be stored here.
+- www/: the web app (index.html, js/security/, js/settings/)
+- www_icons/: icon page
+- android/: Android project, including the Java sources under android/app/src/main/java/
+- capacitor.config.json, package.json: Capacitor configuration and dependencies
+
+Generated and secret files are ignored by .gitignore. Card numbers, payee names and UPI IDs must not be stored in this repository.
