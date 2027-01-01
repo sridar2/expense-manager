@@ -1,18 +1,56 @@
 package com.trackerit.expenses;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+
+import androidx.core.content.ContextCompat;
+
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 11;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getBridge().getWebView().addJavascriptInterface(new WidgetQueue.Bridge(this), "WidgetQueue");
         getBridge().getWebView().addJavascriptInterface(new Reminders.Bridge(this), "Reminders");
         getBridge().getWebView().addJavascriptInterface(new Sms.Bridge(this), "SmsReader");
-        if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11);
+        getBridge().getWebView().addJavascriptInterface(new PhoneInfo(), "PhoneInfo");
+
+        // Request notification permission first. SMS access is requested only after this
+        // system dialog completes, avoiding two overlapping permission dialogs at launch.
+        requestNotificationPermissionIfNeeded();
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    NOTIFICATION_PERMISSION_REQUEST);
+        } else {
+            requestSmsPermissionsIfNeeded();
+        }
+    }
+
+    private void requestSmsPermissionsIfNeeded() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                    new String[]{Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS},
+                    Sms.REQUEST_CODE);
+        }
+    }
+
+    // The phone's model number, for the "by" tag. The web view's user agent no longer gives it.
+    public class PhoneInfo {
+        @android.webkit.JavascriptInterface
+        public String model() {
+            return Build.MODEL;
         }
     }
 
@@ -29,11 +67,13 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    // Tell the page the SMS permission answer, so it can show the reader or a "not allowed" note.
+    // Handle both startup permission flows without opening simultaneous system dialogs.
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == Sms.REQUEST_CODE) {
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            requestSmsPermissionsIfNeeded();
+        } else if (requestCode == Sms.REQUEST_CODE) {
             getBridge().getWebView().evaluateJavascript(
                     "window.dispatchEvent(new Event('smsPermission'))", null);
         }
