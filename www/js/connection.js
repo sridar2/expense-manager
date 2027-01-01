@@ -12,6 +12,8 @@ window.expenseSetApiKey = (k) => { API_KEY = k; };
 const WHO_KEY = "expenses.who.v1";
 window.readWho = () => { try { return JSON.parse(localStorage.getItem(WHO_KEY) || "null"); } catch (e) { return null; } };
 window.phoneModel = () => {
+  // The Android app asks the system. The user agent is only a fallback for a plain browser.
+  try { if (window.PhoneInfo) return window.PhoneInfo.model(); } catch (e) { /* use the fallback */ }
   const m = /Android [\d.]+; ([^;)]+?)(?: Build|\))/.exec(navigator.userAgent || "");
   return m ? m[1].trim() : "Phone";
 };
@@ -22,7 +24,8 @@ window.saveWho = (name) => {
 };
 window.myTag = () => {
   const w = window.readWho();
-  return w && w.name ? `${w.name} · ${w.model}` : "";
+  // The model is read fresh, so a name saved by an older version does not keep showing "Phone".
+  return w && w.name ? `${w.name} · ${window.phoneModel()}` : "";
 };
 function loadConnectionConfig() {
   if (isAppsScriptHost()) return true;
@@ -54,6 +57,7 @@ function makeDb(report) {
   let lastError = "";
   let lastSync = 0;
   let flushing = false;
+  let changes = 0; // counts changes made on this phone, to spot a download that started before one
   let reported = false;
 
   // Storage can be blocked in some browser views. Then the page still works, but nothing is kept after a reload.
@@ -215,8 +219,11 @@ function makeDb(report) {
       let fullDone = false;
       try { fullDone = localStorage.getItem(FULL_KEY) === "1"; } catch (e) { fullDone = true; }
       const since = fullDone ? (cache.gmailSyncAt || 0) : 0;
+      const before = changes;
       const all = await call("api_getAll", since || undefined);
       if (outbox.length) return;
+      // A change was made and sent while this copy was downloading, so the copy may not have it. Read again.
+      if (changes !== before) { setTimeout(refresh, 1000); return; }
       if (since && Array.isArray(all.gmailAlerts)) {
         const byId = new Map((cache.gmailAlerts || []).map((a) => [String(a.id), a]));
         all.gmailAlerts.forEach((a) => byId.set(String(a.id), a));
@@ -239,6 +246,7 @@ function makeDb(report) {
   };
 
   const enqueue = (fn, args) => {
+    changes += 1;
     outbox.push({ fn, args });
     saveOutbox();
     say();
