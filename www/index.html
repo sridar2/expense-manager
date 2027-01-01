@@ -233,7 +233,7 @@
         <div class="pay wide" id="addPay"></div>
         <div class="wide" id="addEv"></div>
         <label class="wide">Merchant (optional)
-          <input type="text" name="merchant" maxlength="120" list="merchants" placeholder="e.g. Big Bazaar">
+          <input type="text" name="merchant" maxlength="120" placeholder="e.g. Big Bazaar">
         </label>
         <datalist id="merchants"></datalist>
         </div>
@@ -439,7 +439,7 @@
         <input type="month" name="endMonth">
       </label>
       <label class="wide">Merchant (optional)
-        <input type="text" name="merchant" maxlength="120" list="merchants" placeholder="e.g. HDFC Bank">
+        <input type="text" name="merchant" maxlength="120" placeholder="e.g. HDFC Bank">
       </label>
       <label class="wide">Note (optional)
         <textarea name="note" maxlength="300" rows="2" placeholder="e.g. Loan account ending 1234"></textarea>
@@ -488,6 +488,7 @@
       <button type="button" class="set-row" data-go="gearCats"><span>Expense categories</span><span class="chev">›</span></button>
       <button type="button" class="set-row" data-go="gearCredCats"><span>Credit categories</span><span class="chev">›</span></button>
       <button type="button" class="set-row" data-go="gearEv"><span>Events</span><span class="chev">›</span></button>
+      <button type="button" class="set-row" id="peopleOpen"><span>People names</span><span class="chev">›</span></button>
       <button type="button" class="set-row" data-go="gearReport"><span>Monthly report</span><span class="chev">›</span></button>
       <button type="button" class="set-row" data-go="gearExport"><span>Export and backup</span><span class="chev">›</span></button>
     </div>
@@ -575,6 +576,14 @@
     </div>
     <div class="rpt" id="reportBody"></div>
     <textarea id="reportText" rows="8" readonly hidden></textarea>
+  </section>
+
+  <section id="v-people" class="float" role="dialog" aria-label="People names" hidden>
+    <div class="float-head"><h2>People names</h2><button type="button" class="ghost" id="peopleClose">Close</button></div>
+    <p class="note">Names suggested when you lend money or split a bill. Removing a name does not change what anyone owes.</p>
+    <p class="empty" id="peopleEmpty" hidden>No names yet.</p>
+    <ul class="list" id="peopleList"></ul>
+    <div class="acts"><button type="button" class="ghost danger" id="peopleClear" hidden>Clear all</button></div>
   </section>
 
   <section id="v-views" class="float" role="dialog" aria-label="Configure views" hidden>
@@ -709,9 +718,7 @@
       </div>
       <p class="note" id="ruleResult"></p>
       <label class="set-row"><span>Money</span><select id="ruleKind"><option value="debit">Money out</option><option value="credit">Money in</option><option value="balance">Bank balance</option></select></label>
-      <label class="set-row"><span>Bank or card name</span><input id="ruleBank" type="text" list="ruleBankList" placeholder="e.g. SBI Card" autocomplete="off"></label>
-      <datalist id="ruleBankList"></datalist>
-      <p class="note" id="ruleBankNote"></p>
+      <label class="set-row"><span>Bank or card name</span><select id="ruleBank"><option value="">Select bank or card</option></select></label>
       <label class="set-row"><span>Account type</span><select id="ruleAccount"><option value="bank">Bank account</option><option value="credit">Credit card</option></select></label>
       <label class="set-row" id="ruleSenderRow"><span>Sender email</span><input id="ruleSender" type="text" autocomplete="off"></label>
       <div class="acts"><button type="button" class="ghost" id="ruleCancel">Cancel</button><button type="button" class="primary" id="ruleSave">Save rule</button></div>
@@ -868,7 +875,7 @@
       <label>Name
         <input type="text" name="name" maxlength="60" required placeholder="e.g. HDFC savings">
       </label>
-      <label>Last 4 digits (optional)
+      <label><span id="accLast4Label">Last 4 digits (optional)</span>
         <input type="text" name="last4" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="e.g. 5678">
       </label>
       <label>Type
@@ -878,6 +885,15 @@
           <option value="credit">Credit card</option>
           <option value="cash">Cash</option>
         </select>
+      </label>
+      <label id="accRole" hidden>Card
+        <select name="role">
+          <option value="main">Main card</option>
+          <option value="addon">Add-on card</option>
+        </select>
+      </label>
+      <label id="accMain" class="wide" hidden>Main card this add-on belongs to
+        <select name="mainCard"></select>
       </label>
       <div id="accBalFields" style="display:contents">
         <label>Balance now (₹)
